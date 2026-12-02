@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
+import { toggleTutor } from '../actions'
 import { desc } from 'drizzle-orm'
 import { tutors } from '../../../db/schema'
-import { toggleTutor } from '../actions'
 import { requireAdmin } from '../../../lib/require-admin'
 
 export const metadata: Metadata = { title: 'Manage tutors' }
@@ -11,7 +11,19 @@ type Props = { searchParams: Promise<{ error?: string }> }
 export default async function AdminTutorsPage({ searchParams }: Props) {
   const { error } = await searchParams
   const db = await requireAdmin()
-  const rows = await db.select().from(tutors).orderBy(desc(tutors.createdAt)).limit(200)
+  const rows = await db
+    .select({
+      id: tutors.id,
+      fullName: tutors.fullName,
+      phoneNumber: tutors.phoneNumber,
+      qualification: tutors.qualification,
+      minFee: tutors.minFee,
+      isActive: tutors.isActive,
+    })
+    .from(tutors)
+    .orderBy(desc(tutors.createdAt))
+    .limit(200)
+
   return (
     <main className="page-shell"><div className="container">
       <div className="page-heading"><span className="eyebrow">Admin portal</span><h1>Manage tutor profiles</h1><p>Activate or pause a tutor listing.</p></div>

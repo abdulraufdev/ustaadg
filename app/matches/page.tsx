@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { and, arrayOverlaps, eq, lte, or } from 'drizzle-orm'
 import { ArrowLeft, MapPin } from 'lucide-react'
-import { tutors } from '../../db/schema'
-import { db } from '../../db'
+import { and, arrayOverlaps, eq, inArray, lte } from 'drizzle-orm'
 import { CopyPhoneButton } from '../../components/CopyPhoneButton'
+import { getDb } from '../../db'
+import { tutors } from '../../db/schema'
 import { normalize } from '../../lib/utils/formatters'
 import { SITE } from '../../config/site'
 import { matchCriteriaSchema } from '../../lib/validation'
@@ -37,21 +37,52 @@ export default async function MatchesPage({ searchParams }: Props) {
   if (!criteria.success) {
     return <main className="page-shell"><div className="container"><div className="empty-state"><h2>Start with your learning needs</h2><p>Complete a tutor search first to see the best matches for you.</p><Link className="button button-primary" href="/find-tutor">Find a tutor</Link></div></div></main>
   }
-  if (!db) throw new Error('Database is not configured. Add DATABASE_URL to load tutor matches.')
-
   const { classLevel, board, gender, location, budget, mode, prefTutorGender: tutorGender, prefQualification: qualification } = criteria.data
   const modes = mode === 'both' ? ['home', 'online', 'both'] : [mode, 'both']
-  const results = await db.select().from(tutors).where(and(
+  const filters = [
     eq(tutors.isActive, true),
     lte(tutors.minFee, budget),
     arrayOverlaps(tutors.prefLocations, [location]),
     arrayOverlaps(tutors.classes, [classLevel]),
     arrayOverlaps(tutors.boards, [board]),
     arrayOverlaps(tutors.modes, modes),
-    tutorGender === 'any' ? undefined : or(eq(tutors.gender, tutorGender), eq(tutors.gender, 'any')),
     arrayOverlaps(tutors.prefStudentGenders, [gender, 'any']),
-    qualification === 'any' ? undefined : or(eq(tutors.qualification, qualification), eq(tutors.qualification, 'any')),
-  )).limit(30)
+  ]
+  if (tutorGender !== 'any') {
+    filters.push(inArray(tutors.gender, [tutorGender, 'any']))
+  }
+  if (qualification !== 'any') {
+    filters.push(inArray(tutors.qualification, [qualification, 'any']))
+  }
+
+  const matchingTutors = await getDb()
+    .select({
+      id: tutors.id,
+      fullName: tutors.fullName,
+      phoneNumber: tutors.phoneNumber,
+      qualification: tutors.qualification,
+      gender: tutors.gender,
+      minFee: tutors.minFee,
+      baseLocation: tutors.baseLocation,
+      prefLocations: tutors.prefLocations,
+      classes: tutors.classes,
+      modes: tutors.modes,
+    })
+    .from(tutors)
+    .where(and(...filters))
+    .limit(30)
+  const results = matchingTutors.map((tutor) => ({
+    id: tutor.id,
+    fullName: tutor.fullName,
+    phoneNumber: tutor.phoneNumber,
+    qualification: tutor.qualification,
+    gender: tutor.gender,
+    minFee: tutor.minFee,
+    baseLocation: tutor.baseLocation,
+    prefLocations: tutor.prefLocations,
+    classes: tutor.classes,
+    modes: tutor.modes,
+  }))
 
   return (
     <main className="page-shell">

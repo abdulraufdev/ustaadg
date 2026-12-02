@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
 import { sql } from 'drizzle-orm'
-import { db } from '../../../db'
+import { getDb } from '../../../db'
 
 export async function GET() {
-  if (!db) return NextResponse.json({ status: 'unavailable', reason: 'database_not_configured' }, { status: 503 })
-  await db.execute(sql`select 1`)
+  if (!process.env.DATABASE_URL) {
+    return NextResponse.json({ status: 'unavailable', reason: 'database_not_configured' }, { status: 503 })
+  }
+  await getDb().execute(sql`select 1`)
   return NextResponse.json({ status: 'ok' })
 }

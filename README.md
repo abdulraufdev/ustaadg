@@ -21,8 +21,9 @@ Requirements: Node.js 20.9+, npm, and a Supabase PostgreSQL database.
    npm install
    ```
 
-2. Copy `.env.example` to `.env.local` and set:
-   - `DATABASE_URL`: Supabase PostgreSQL connection string. Prefer the pooler URL with transaction pooling; the Postgres client disables prepared statements.
+2. Copy `.env.example` to `.env` and set:
+   - `DATABASE_URL`: Supabase PostgreSQL connection string used by Drizzle and Drizzle Kit. Prefer the shared transaction-mode pooler; prepared statements are disabled for compatibility.
+   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: the Supabase project URL and publishable key used by the browser/server clients and session-refresh proxy. These are public client credentials; never use a service-role key here.
    - `SESSION_SECRET`: a private random secret of at least 32 characters. Generate one with `openssl rand -base64 48`.
    - `WHATSAPP_BOT_NUMBER`: optional international number containing digits only, without `+`. Leave unset until the official bot account is available.
 
@@ -34,13 +35,15 @@ Requirements: Node.js 20.9+, npm, and a Supabase PostgreSQL database.
 
    Review the Drizzle Kit schema diff before applying it to a production database.
 
+   After the schema is present, apply `supabase/migrations/20261130180000_allow_auth_attempt.sql` to create the atomic authentication rate-limit function used by the app.
+
 4. Start the development server:
 
    ```sh
    npm run dev
    ```
 
-The health endpoint is `/api/health`. It returns `503` until `DATABASE_URL` can connect.
+The health endpoint is `/api/health`. It returns `503` until `DATABASE_URL` is configured and the database is reachable.
 
 ## Admin account
 
@@ -63,9 +66,9 @@ Sign out and sign in again after promotion so the session receives the administr
 ## Security and operations
 
 - Passwords are hashed with bcrypt (12 rounds); sessions are signed with HS256 and stored in HTTP-only, SameSite=Lax cookies.
-- Middleware enforces role separation and CSP/security headers. Next.js Server Actions validate form payloads with Zod and use Next's origin checks.
+- The Next.js proxy refreshes Supabase Auth cookies and enforces app-role separation and CSP/security headers. Next.js Server Actions validate form payloads with Zod and use Next's origin checks.
 - Authentication attempts are rate limited using database-backed timestamps (five attempts per minute per observed client IP).
 - Tutor contact information appears only in matching results and the admin portal. Public tutor previews omit phone numbers.
-- Keep `DATABASE_URL` and `SESSION_SECRET` server-only. Configure your deployment proxy to set `x-real-ip` accurately for effective per-IP rate limiting.
+- Keep `DATABASE_URL` and `SESSION_SECRET` server-only. `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is safe for browser use; never expose a service-role key. Configure your deployment proxy to set `x-real-ip` accurately for effective per-IP rate limiting.
 
-Deploy on a Node.js-compatible Next.js host. Configure the environment variables, provision Supabase networking/credentials, apply the reviewed schema update, and verify `/api/health` before enabling traffic.
+Deploy on a Node.js-compatible Next.js host. Configure the environment variables and database networking/credentials, apply the reviewed schema update, and verify `/api/health` before enabling traffic.

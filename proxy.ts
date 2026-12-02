@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { jwtVerify } from 'jose'
 import { ROUTE_PERMISSIONS } from './config/routes'
+import { updateSession } from './utils/supabase/middleware'
 
 const COOKIE_NAME = 'tutorly_session'
 
@@ -30,21 +31,24 @@ export async function proxy(request: NextRequest) {
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ')
-  const requestHeaders = new Headers(request.headers)
-  requestHeaders.set('Content-Security-Policy', csp)
-  requestHeaders.set('x-nonce', nonce)
+  request.headers.set('Content-Security-Policy', csp)
+  request.headers.set('x-nonce', nonce)
 
-  let response = NextResponse.next({ request: { headers: requestHeaders } })
+  let response = await updateSession(request)
   const path = request.nextUrl.pathname
   const role = await getRole(request.cookies.get(COOKIE_NAME)?.value)
   const isAdmin = role !== null && ROUTE_PERMISSIONS.admin.some((allowedRole) => allowedRole === role)
   const searchRole = role ?? 'guest'
   const canSearch = ROUTE_PERMISSIONS.studentSearch.some((allowedRole) => allowedRole === searchRole)
   if (path.startsWith('/admin') && !isAdmin) {
-    response = NextResponse.redirect(new URL('/login', request.url))
+    const redirectResponse = NextResponse.redirect(new URL('/login', request.url))
+    response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie))
+    response = redirectResponse
   }
   if ((path === '/matches' || path === '/find-tutor') && !canSearch) {
-    response = NextResponse.redirect(new URL('/tutor/success', request.url))
+    const redirectResponse = NextResponse.redirect(new URL('/tutor/success', request.url))
+    response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie))
+    response = redirectResponse
   }
 
   response.headers.set('Content-Security-Policy', csp)

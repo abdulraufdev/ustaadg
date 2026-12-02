@@ -1,11 +1,22 @@
-import postgres from 'postgres'
+import 'server-only'
+
 import { drizzle } from 'drizzle-orm/postgres-js'
+import postgres from 'postgres'
 import * as schema from './schema'
 
-const connectionString = process.env.DATABASE_URL
+type Database = ReturnType<typeof drizzle<typeof schema>>
 
-const client = connectionString
-  ? postgres(connectionString, { max: 10, prepare: false })
-  : null
+let database: Database | undefined
 
-export const db = client ? drizzle(client, { schema }) : null
+export function getDb() {
+  const connectionString = process.env.DATABASE_URL
+  if (!connectionString) {
+    throw new Error('DATABASE_URL must be configured.')
+  }
+
+  if (!database) {
+    database = drizzle(postgres(connectionString, { max: 10, prepare: false }), { schema })
+  }
+
+  return database
+}

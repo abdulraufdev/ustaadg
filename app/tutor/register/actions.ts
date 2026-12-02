@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { db } from '../../../db'
+import { getDb } from '../../../db'
 import { tutors } from '../../../db/schema'
 import { normalize, normalizeList } from '../../../lib/utils/formatters'
 import { tutorRegistrationSchema } from '../../../lib/validation'
@@ -25,14 +25,14 @@ export async function registerTutor(formData: FormData) {
     modes: list(formData, 'modes'),
   })
   if (!parsed.success) redirect('/tutor/register?error=check-fields')
-  if (!db) throw new Error('Database is not configured. Add DATABASE_URL to register a tutor.')
 
   const value = parsed.data
-  await db.insert(tutors).values({
-    ...value,
+  await getDb().insert(tutors).values({
+    fullName: value.fullName,
     phoneNumber: value.phoneNumber.trim(),
     gender: normalize(value.gender),
     qualification: normalize(value.qualification),
+    minFee: value.minFee,
     baseLocation: normalize(value.baseLocation),
     prefLocations: normalizeList(value.prefLocations),
     classes: normalizeList(value.classes),

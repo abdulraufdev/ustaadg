@@ -21,7 +21,6 @@ export function CopyPhoneButton({ phoneNumber }: { phoneNumber: string }) {
         {message.startsWith('Phone') ? <Check size={15} /> : <Copy size={15} />}
         {message.startsWith('Phone') ? 'Copied' : 'Copy number'}
       </button>
-      {message && <span className="copy-toast" role="status">{message}</span>}
     </div>
   )
 }

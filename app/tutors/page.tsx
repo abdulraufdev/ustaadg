@@ -1,25 +1,30 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { desc, eq } from 'drizzle-orm'
-import { db } from '../../db'
+import { getDb } from '../../db'
 import { tutors } from '../../db/schema'
 
 export const metadata: Metadata = { title: 'Meet our tutors' }
 export const dynamic = 'force-dynamic'
 
 export default async function TutorsPage() {
-  if (!db) throw new Error('Database is not configured. Add DATABASE_URL to view active tutor profiles.')
-  const activeTutors = await db.select({
-    id: tutors.id,
-    fullName: tutors.fullName,
-    qualification: tutors.qualification,
-    gender: tutors.gender,
-    minFee: tutors.minFee,
-    baseLocation: tutors.baseLocation,
-    prefLocations: tutors.prefLocations,
-    classes: tutors.classes,
-    modes: tutors.modes,
-  }).from(tutors).where(eq(tutors.isActive, true)).orderBy(desc(tutors.createdAt)).limit(18)
+  const rows = await getDb()
+    .select({
+      id: tutors.id,
+      fullName: tutors.fullName,
+      qualification: tutors.qualification,
+      gender: tutors.gender,
+      minFee: tutors.minFee,
+      baseLocation: tutors.baseLocation,
+      prefLocations: tutors.prefLocations,
+      classes: tutors.classes,
+      modes: tutors.modes,
+    })
+    .from(tutors)
+    .where(eq(tutors.isActive, true))
+    .orderBy(desc(tutors.createdAt))
+    .limit(18)
+  const activeTutors = rows
 
   return (
     <main className="page-shell">

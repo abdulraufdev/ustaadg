@@ -3,12 +3,15 @@
 import bcrypt from 'bcryptjs'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { eq } from 'drizzle-orm'
-import { db } from '../../db'
+import { getDb } from '../../db'
 import { users } from '../../db/schema'
 import { assertSessionConfig, createSession } from '../../lib/auth'
 import { allowAuthAttempt } from '../../lib/rate-limit'
 import { credentialsSchema } from '../../lib/validation'
+
+function isUniqueViolation(error: unknown) {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505'
+}
 
 export async function signup(formData: FormData) {
   const phoneValue = formData.get('phoneNumber')
@@ -19,7 +22,6 @@ export async function signup(formData: FormData) {
     role: formData.get('role') || 'student',
   })
   if (!parsed.success) redirect('/signup?error=invalid')
-  if (!db) throw new Error('Database is not configured. Add DATABASE_URL to create an account.')
   assertSessionConfig()
 
   const requestHeaders = await headers()
@@ -30,10 +32,22 @@ export async function signup(formData: FormData) {
 
   const { email, password, phoneNumber, role } = parsed.data
   const passwordHash = await bcrypt.hash(password, 12)
-  const [user] = await db.insert(users)
-    .values({ email, passwordHash, phoneNumber: phoneNumber?.trim() ?? null, role })
-    .onConflictDoNothing({ target: users.email })
-    .returning({ id: users.id })
+  let user: { id: string } | undefined
+  try {
+    const [createdUser] = await getDb()
+      .insert(users)
+      .values({
+        email,
+        passwordHash,
+        phoneNumber: phoneNumber?.trim() ?? null,
+        role,
+      })
+      .returning({ id: users.id })
+    user = createdUser
+  } catch (error) {
+    if (isUniqueViolation(error)) redirect('/signup?error=exists')
+    throw error
+  }
   if (!user) redirect('/signup?error=exists')
 
   await createSession({ userId: user.id, role })
